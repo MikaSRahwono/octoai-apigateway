@@ -1,0 +1,32 @@
+# Ignore build artifacts
+build/
+.gradle/
+
+# Ignore IDE and OS files
+*.iml
+*.log
+*.tmp
+*.swp
+.DS_Store
+.idea/
+.vscode/
+
+# Ignore test results
+/test-results/
+/reports/
+
+# Ignore binaries and jars except the main jar
+*.class
+*.jar
+!build/libs/octoai-apigateway-0.0.1-SNAPSHOT.jar
+
+# Ignore node modules if present
+node_modules/
+
+# Ignore other common files
+.env
+*.bak
+*.old
+
+# Ignore source code (only copy jar)
+src/

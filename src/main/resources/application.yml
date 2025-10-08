@@ -1,0 +1,64 @@
+server:
+  port: 8080
+
+# === Inbound JWT (multi-issuer) ===
+security:
+  issuers:
+    # Add as many issuers as you need (per env)
+    - iss: http://mock-issuer/
+      # jwksUri: http://localhost:4000/.well-known/jwks.json
+      audiences: ["your-gateway"]
+      allowedAlgs: ["RS256"]
+      # optional: allowedAlgs: [ "RS256", "ES256" ]
+      # validationMode: "jwks" (default) or "db" to validate token existence in DB
+      validationMode: db
+    # - iss: https://partner-idp.example.org/
+    #   jwksUri: https://partner-idp.example.org/jwks
+    #   audiences: [ "your-gateway", "another-audience" ]
+
+# === Outbound auth configuration ===
+gateway:
+  outbound:
+    # Default header for API key style (can override per route)
+    defaultApiKeyHeader: X-API-KEY
+    # Service-specific keys (inject by route metadata "apiKeyRef")
+    apiKeys:
+      restcountries: ${API_KEYS_RESTCOUNTRIES:REPLACE_ME}
+
+spring:
+  main:
+    web-application-type: reactive
+  r2dbc:
+    url: r2dbc:postgresql://localhost:5433/mock_token
+    username: postgres
+    password: admin
+  cloud:
+    gateway:
+      default-filters:
+        - RemoveRequestHeader=Cookie
+      routes:
+        # ---- Internal: dev.ai-platform (forward inbound JWT) ----
+        - id: agent
+          uri: https://dev.ai-platform.mylab.local/octoai-agent/api
+          predicates:
+            - Path=/_agent/**
+          filters:
+            - StripPrefix=1
+            - name: OutboundAuth
+              args:
+                mode: FORWARD_JWT
+
+        # ---- External: restcountries (inject API key) ----
+        - id: hub-restcountries
+          uri: https://restcountries.com
+          predicates:
+            - Path=/_hub/**
+          filters:
+            - StripPrefix=1
+            - name: OutboundAuth
+              args:
+                mode: API_KEY
+                # optional override header name (else uses gateway.outbound.defaultApiKeyHeader)
+                apiKeyHeader: OCTOAI-GATEWAY-KEY
+                # reference to gateway.outbound.apiKeys.<key>
+                apiKeyRef: restcountries
